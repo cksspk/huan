@@ -764,7 +764,11 @@ final class RelayViewModelTests: XCTestCase {
         XCTAssertNil(viewModel.errorDetail, "A successful start clears the old error")
         try XCTUnwrap(controller.failureHandler(at: 1))(RelayError.sourceReplaced("new process"))
         try await waitUntil { !viewModel.isRelaying && !viewModel.isRefreshing }
+        #if arch(arm64)
         XCTAssertNil(viewModel.message, "Automatic mode reattaches silently")
+        #else
+        XCTAssertEqual(viewModel.message?.text, RelayError.unsupportedMac.localizedDescription)
+        #endif
     }
 
     func testLevelSmootherMovesGraduallyAndSettles() {
