@@ -1,10 +1,12 @@
 import Foundation
 
+/// errorDescription 是界面短语，technicalDetail 只在运行详情里显示。
 enum RelayError: LocalizedError {
     case unsupportedMac
-    case spotifyNotRunning
-    case spotifyNotProducingAudio
+    case sourceNotRunning
+    case sourceReplaced(String)
     case noOutputDevice
+    case outputChanged(String)
     case unsupportedTapFormat(String)
     case rendererFailed(String)
     case captureFailed(String)
@@ -12,22 +14,23 @@ enum RelayError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unsupportedMac:
-            "Spatial Audio on Mac requires Apple silicon."
-        case .spotifyNotRunning:
-            "Spotify is not connected to the Mac audio system. Open Spotify and start a song, then refresh."
-        case .spotifyNotProducingAudio:
-            "Spotify is open but no active output stream was found. Start playback, then try again."
-        case .noOutputDevice:
-            "macOS has no default audio output device."
-        case .unsupportedTapFormat(let detail):
-            "Spotify produced an audio format this relay cannot handle (\(detail))."
-        case .rendererFailed(let detail):
-            "The spatial audio renderer stopped (\(detail)). Spotify output has been restored."
-        case .captureFailed(let detail):
-            "Spotify audio capture failed (\(detail))."
-        case .cleanupFailed(let detail):
-            "Spatial Relay could not fully release the audio tap (\(detail)). It attempted to restore Spotify output; quit the app before retrying."
+        case .unsupportedMac: "仅支持 Apple 芯片 Mac"
+        case .sourceNotRunning: "未检测到播放"
+        case .sourceReplaced: "音频来源已断开"
+        case .noOutputDevice: "无输出设备"
+        case .outputChanged: "输出设备已更换"
+        case .unsupportedTapFormat: "音频格式不支持"
+        case .rendererFailed: "音频播放中断"
+        case .captureFailed: "音频接收中断"
+        case .cleanupFailed: "音频通道释放失败，需重启应用"
+        }
+    }
+
+    var technicalDetail: String? {
+        switch self {
+        case .unsupportedMac, .sourceNotRunning, .noOutputDevice: nil
+        case .sourceReplaced(let detail), .outputChanged(let detail), .unsupportedTapFormat(let detail),
+             .rendererFailed(let detail), .captureFailed(let detail), .cleanupFailed(let detail): detail
         }
     }
 }

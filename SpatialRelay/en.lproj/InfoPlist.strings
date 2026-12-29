@@ -1,0 +1,3 @@
+CFBundleDisplayName = "Huan";
+CFBundleName = "Huan";
+NSAudioCaptureUsageDescription = "Used to play the selected app's sound with Spatial Audio. Audio is never saved.";

@@ -16,10 +16,23 @@ struct OutputDeviceInfo: Equatable, Sendable {
     let name: String
     let sampleRate: Double
     var airPodsMaxUSBUID: String?
+    var modelUID = ""
+    var manufacturer = ""
 
     var tapDeviceUID: String { airPodsMaxUSBUID ?? uid }
 
+    /// 蓝牙耳机的 modelUID 形如「201b 4c」：产品编号加苹果的厂商编号 4c。
+    /// 按编号段识别，耳机改过名字或是新型号也能认出；不区分是否支持空间音频。
+    private var isAppleBluetoothHeadphones: Bool {
+        let parts = modelUID.lowercased().split(separator: " ")
+        guard parts.count == 2, parts[1] == "4c" || parts[1] == "004c",
+              let product = UInt16(parts[0], radix: 16) else { return false }
+        return (0x2000...0x20ff).contains(product)
+    }
+
     var isLikelySpatialAudioHeadphones: Bool {
+        if isAppleBluetoothHeadphones { return true }
+        if modelUID.lowercased().contains("airpods") { return true }
         if airPodsMaxUSBUID != nil { return true }
         let normalized = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
         return normalized.contains("airpods") ||
@@ -28,31 +41,53 @@ struct OutputDeviceInfo: Equatable, Sendable {
     }
 }
 
-enum SpotifyProcessMatcher {
-    static func matches(bundleIdentifier: String, applicationName: String) -> Bool {
-        let bundle = bundleIdentifier
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased()
-        if !bundle.isEmpty {
-            return bundle == "com.spotify.client" || bundle.hasPrefix("com.spotify.client.")
+enum SourceProcessMatcher {
+    static let automatic = "@music"
+    static let players = ["com.soda.music", "com.spotify.client"]
+    static var selected: String {
+        let prefs = AppPreferences.store
+        if let choice = prefs.string(forKey:"sourceModeV2") { return choice }
+        if let old = prefs.string(forKey:"sourceBundle"), !players.contains(old) { return old }
+        return automatic
+    }
+    static func matches(bundleIdentifier: String, applicationName: String, target: String = "com.soda.music") -> Bool {
+        if target == automatic {
+            return players.contains { matches(bundleIdentifier: bundleIdentifier, applicationName: applicationName, target: $0) }
         }
-
-        // Older Core Audio process objects may not expose a bundle identifier.
-        // Only then fall back to the application name.
-        let name = applicationName.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-        return name == "spotify" || name.hasPrefix("spotify helper")
+        let id = bundleIdentifier.lowercased()
+        let root = target.lowercased()
+        guard !root.isEmpty, root != "local.universal.spatialrelay" else { return false }
+        if id.isEmpty { return root == "com.soda.music" && (applicationName == "汽水音乐" || applicationName.hasPrefix("汽水音乐 Helper")) }
+        return id == root || id == root + ".helper" || id.hasPrefix(root + ".helper.")
     }
 }
 
 final class AudioHardwareClient {
     private let systemObject = AudioObjectID(kAudioObjectSystemObject)
 
-    func spotifyProcesses() throws -> [AudioProcessInfo] {
+    /// 此刻占用输出通道的进程，用来筛选可选来源。
+    func outputBundleIDs() -> Set<String> {
+        let ids = (try? readObjectIDs(
+            systemObject,
+            address: propertyAddress(kAudioHardwarePropertyProcessObjectList),
+            operation: "Reading the audio process list"
+        )) ?? []
+        return Set(ids.compactMap { id in
+            guard id != kAudioObjectUnknown,
+                  (try? readUInt32(id, selector: kAudioProcessPropertyIsRunningOutput)) ?? 0 != 0,
+                  let bundleID = try? readString(id, selector: kAudioProcessPropertyBundleID),
+                  !bundleID.isEmpty else { return nil }
+            return bundleID
+        })
+    }
+
+    func sourceProcesses() throws -> [AudioProcessInfo] {
         let objectIDs = try readObjectIDs(
             systemObject,
             address: propertyAddress(kAudioHardwarePropertyProcessObjectList),
             operation: "Reading the audio process list"
         )
+        let target = SourceProcessMatcher.selected
         return objectIDs.compactMap { objectID in
             guard objectID != kAudioObjectUnknown else { return nil }
 
@@ -60,7 +95,7 @@ final class AudioHardwareClient {
             // Most objects belong to other apps. Avoid resolving their process
             // and AppKit metadata during every relay health check.
             if !coreAudioBundleID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-               !SpotifyProcessMatcher.matches(bundleIdentifier: coreAudioBundleID, applicationName: "") {
+               !SourceProcessMatcher.matches(bundleIdentifier: coreAudioBundleID, applicationName: "", target: target) {
                 return nil
             }
             let pid = (try? readPID(objectID)) ?? 0
@@ -68,9 +103,9 @@ final class AudioHardwareClient {
             let bundleID = coreAudioBundleID.isEmpty ? (application?.bundleIdentifier ?? "") : coreAudioBundleID
             let applicationName = application?.localizedName ?? ""
 
-            guard SpotifyProcessMatcher.matches(
+            guard SourceProcessMatcher.matches(
                 bundleIdentifier: bundleID,
-                applicationName: applicationName
+                applicationName: applicationName, target: target
             ) else {
                 return nil
             }
@@ -79,7 +114,7 @@ final class AudioHardwareClient {
                 id: objectID,
                 pid: pid,
                 bundleIdentifier: bundleID,
-                applicationName: applicationName.isEmpty ? "Spotify" : applicationName,
+                applicationName: applicationName.isEmpty ? "source app" : applicationName,
                 isRunningOutput: (try? readUInt32(objectID, selector: kAudioProcessPropertyIsRunningOutput) != 0) ?? false
             )
         }
@@ -162,11 +197,13 @@ final class AudioHardwareClient {
             uid: try readString(deviceID, selector: kAudioDevicePropertyDeviceUID),
             name: try readString(deviceID, selector: kAudioObjectPropertyName),
             sampleRate: sampleRate,
-            airPodsMaxUSBUID: try? airPodsMaxUSBUID(defaultDevice: deviceID, processes: processes)
+            airPodsMaxUSBUID: try? airPodsMaxUSBUID(defaultDevice: deviceID, processes: processes),
+            modelUID: (try? readString(deviceID, selector: kAudioDevicePropertyModelUID)) ?? "",
+            manufacturer: (try? readString(deviceID, selector: kAudioObjectPropertyManufacturer)) ?? ""
         )
     }
 
-    static func spotifyOutputDeviceID(
+    static func sourceOutputDeviceID(
         processes: [AudioProcessInfo],
         devices: (AudioObjectID) throws -> [AudioDeviceID]
     ) rethrows -> AudioDeviceID? {
@@ -175,17 +212,17 @@ final class AudioHardwareClient {
         return deviceIDs.count == 1 ? deviceIDs.first : nil
     }
 
-    // macOS keeps the spatial renderer on the Bluetooth identity while Spotify
+    // macOS keeps the spatial renderer on the Bluetooth identity while source app
     // plays through a hidden USB device. Tapping the Bluetooth stream yields silence.
     private func airPodsMaxUSBUID(defaultDevice: AudioDeviceID, processes: [AudioProcessInfo]) throws -> String? {
         let transport = try readUInt32(defaultDevice, selector: kAudioDevicePropertyTransportType)
         guard transport == kAudioDeviceTransportTypeBluetooth else { return nil }
 
-        let device = try Self.spotifyOutputDeviceID(processes: processes) { processID in
+        let device = try Self.sourceOutputDeviceID(processes: processes) { processID in
             try readObjectIDs(
                 processID,
                 address: propertyAddress(kAudioProcessPropertyDevices, scope: kAudioObjectPropertyScopeOutput),
-                operation: "Reading Spotify output devices"
+                operation: "Reading source app output devices"
             )
         }
         guard let device, device != defaultDevice, device != kAudioObjectUnknown,
@@ -196,7 +233,7 @@ final class AudioHardwareClient {
         return try readString(device, selector: kAudioDevicePropertyDeviceUID)
     }
 
-    static func spotifyTapDescription(
+    static func sourceTapDescription(
         processes: [AudioProcessInfo],
         outputDevice: OutputDeviceInfo
     ) -> CATapDescription {
@@ -208,18 +245,18 @@ final class AudioHardwareClient {
             deviceUID: outputDevice.tapDeviceUID,
             stream: 0
         )
-        description.name = "Spatial Relay — Spotify"
+        description.name = "Huan — source app"
         description.isPrivate = true
         description.muteBehavior = .mutedWhenTapped
         return description
     }
 
-    func createSpotifyTap(processes: [AudioProcessInfo], outputDevice: OutputDeviceInfo) throws -> AudioObjectID {
-        let description = Self.spotifyTapDescription(processes: processes, outputDevice: outputDevice)
+    func createSourceTap(processes: [AudioProcessInfo], outputDevice: OutputDeviceInfo) throws -> AudioObjectID {
+        let description = Self.sourceTapDescription(processes: processes, outputDevice: outputDevice)
         var tapID = AudioObjectID(kAudioObjectUnknown)
         try CoreAudioFailure.check(
             AudioHardwareCreateProcessTap(description, &tapID),
-            operation: "Creating the Spotify process tap"
+            operation: "Creating the source app process tap"
         )
         return tapID
     }
@@ -240,13 +277,13 @@ final class AudioHardwareClient {
     }
 
     func createAggregateDevice(tapUID: String) throws -> AudioObjectID {
-        let aggregateUID = "com.shevlfs.SpatialRelay.aggregate.\(UUID().uuidString)"
+        let aggregateUID = "local.universal.SpatialRelay.aggregate.\(UUID().uuidString)"
         let tapEntry: [String: Any] = [
             kAudioSubTapUIDKey: tapUID,
             kAudioSubTapDriftCompensationKey: true
         ]
         let description: [String: Any] = [
-            kAudioAggregateDeviceNameKey: "Spatial Relay Capture",
+            kAudioAggregateDeviceNameKey: "Huan Capture",
             kAudioAggregateDeviceUIDKey: aggregateUID,
             kAudioAggregateDeviceIsPrivateKey: true,
             kAudioAggregateDeviceTapListKey: [tapEntry]

@@ -1,0 +1,3 @@
+CFBundleDisplayName = "Huan";
+CFBundleName = "Huan";
+NSAudioCaptureUsageDescription = "用于将所选应用的声音转为空间音频，不保存音频。";

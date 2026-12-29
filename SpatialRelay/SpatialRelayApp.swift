@@ -29,15 +29,17 @@ struct SpatialRelayApp: App {
         let viewModel = RelayViewModel()
         _viewModel = StateObject(wrappedValue: viewModel)
         appDelegate.viewModel = viewModel
+        if !AppPreferences.isTesting { viewModel.watchHeadphones() }
     }
 
     var body: some Scene {
         MenuBarExtra {
             ContentView(viewModel: viewModel)
-                .frame(width: 380)
+                .frame(width: 340)
         } label: {
-            Image(systemName: viewModel.menuBarSymbolName)
-                .symbolRenderingMode(.monochrome)
+            (viewModel.showsErrorIcon
+                ? Image(systemName: "exclamationmark.triangle.fill")
+                : Image(viewModel.menuBarImageName))
                 .accessibilityLabel(viewModel.menuBarStatusText)
         }
         .menuBarExtraStyle(.window)

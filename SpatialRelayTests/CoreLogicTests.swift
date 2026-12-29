@@ -4,47 +4,47 @@ import XCTest
 @testable import SpatialRelay
 
 final class CoreLogicTests: XCTestCase {
-    func testSpotifyProcessMatcherAcceptsMainAppAndHelpers() {
+    func testSourceProcessMatcherAcceptsMainAppAndHelpers() {
         XCTAssertTrue(
-            SpotifyProcessMatcher.matches(
-                bundleIdentifier: "com.spotify.client",
-                applicationName: "Spotify"
+            SourceProcessMatcher.matches(
+                bundleIdentifier: "com.soda.music",
+                applicationName: "汽水音乐"
             )
         )
         XCTAssertTrue(
-            SpotifyProcessMatcher.matches(
-                bundleIdentifier: "com.spotify.client.helper",
-                applicationName: "Spotify Helper (Renderer)"
+            SourceProcessMatcher.matches(
+                bundleIdentifier: "com.soda.music.helper",
+                applicationName: "汽水音乐 Helper (Renderer)"
             )
         )
     }
 
-    func testSpotifyProcessMatcherRejectsUnrelatedAudioApps() {
+    func testSourceProcessMatcherRejectsUnrelatedAudioApps() {
         XCTAssertFalse(
-            SpotifyProcessMatcher.matches(
+            SourceProcessMatcher.matches(
                 bundleIdentifier: "com.apple.Safari",
                 applicationName: "Safari"
             )
         )
         XCTAssertFalse(
-            SpotifyProcessMatcher.matches(
-                bundleIdentifier: "com.example.notspotify",
-                applicationName: "Not Spotify"
+            SourceProcessMatcher.matches(
+                bundleIdentifier: "com.example.notsource",
+                applicationName: "Not 汽水音乐"
             )
         )
         XCTAssertFalse(
-            SpotifyProcessMatcher.matches(
+            SourceProcessMatcher.matches(
                 bundleIdentifier: "com.example.audio",
-                applicationName: "Spotify"
+                applicationName: "汽水音乐"
             )
         )
     }
 
-    func testSpotifyProcessMatcherUsesNameOnlyWhenBundleIdentifierIsUnavailable() {
+    func testSourceProcessMatcherUsesNameOnlyWhenBundleIdentifierIsUnavailable() {
         XCTAssertTrue(
-            SpotifyProcessMatcher.matches(
+            SourceProcessMatcher.matches(
                 bundleIdentifier: "",
-                applicationName: "Spotify Helper (Renderer)"
+                applicationName: "汽水音乐 Helper (Renderer)"
             )
         )
     }
@@ -52,19 +52,19 @@ final class CoreLogicTests: XCTestCase {
     private let player = AudioProcessInfo(
         id: 101,
         pid: 201,
-        bundleIdentifier: "com.spotify.client",
-        applicationName: "Spotify",
+        bundleIdentifier: "com.soda.music",
+        applicationName: "汽水音乐",
         isRunningOutput: true
     )
     private let helper = AudioProcessInfo(
         id: 102,
         pid: 202,
-        bundleIdentifier: "com.spotify.client.helper",
-        applicationName: "Spotify Helper (Renderer)",
+        bundleIdentifier: "com.soda.music.helper",
+        applicationName: "汽水音乐 Helper (Renderer)",
         isRunningOutput: false
     )
 
-    func testSpotifyTapUsesSelectedDeviceStreamWithoutMixdown() {
+    func testSourceTapUsesSelectedDeviceStreamWithoutMixdown() {
         let processes = [player, helper]
         let output = OutputDeviceInfo(
             id: 301,
@@ -74,7 +74,7 @@ final class CoreLogicTests: XCTestCase {
         )
 
         // Inspect the description without creating a HAL tap or starting capture.
-        let description = AudioHardwareClient.spotifyTapDescription(
+        let description = AudioHardwareClient.sourceTapDescription(
             processes: processes,
             outputDevice: output
         )
@@ -87,7 +87,7 @@ final class CoreLogicTests: XCTestCase {
         )
         XCTAssertFalse(description.isMono)
         XCTAssertEqual(description.processes, processes.map(\.id))
-        XCTAssertFalse(description.isExclusive, "Only the supplied Spotify processes should be tapped")
+        XCTAssertFalse(description.isExclusive, "Only the supplied 汽水音乐 processes should be tapped")
         XCTAssertTrue(description.isPrivate)
         XCTAssertEqual(description.muteBehavior, .mutedWhenTapped)
     }
@@ -102,7 +102,7 @@ final class CoreLogicTests: XCTestCase {
             airPodsMaxUSBUID: usbUID
         )
 
-        let tap = AudioHardwareClient.spotifyTapDescription(processes: [player], outputDevice: output)
+        let tap = AudioHardwareClient.sourceTapDescription(processes: [player], outputDevice: output)
 
         XCTAssertEqual(tap.deviceUID, usbUID)
         XCTAssertEqual(output.uid, "headphones:output")
@@ -113,14 +113,14 @@ final class CoreLogicTests: XCTestCase {
         XCTAssertEqual(tap.muteBehavior, .mutedWhenTapped)
     }
 
-    func testSpotifyOutputSelectionIgnoresIdleHelpersAndRejectsAmbiguousDevices() {
-        let selected = AudioHardwareClient.spotifyOutputDeviceID(processes: [helper, player]) { id in
+    func testSourceOutputSelectionIgnoresIdleHelpersAndRejectsAmbiguousDevices() {
+        let selected = AudioHardwareClient.sourceOutputDeviceID(processes: [helper, player]) { id in
             id == player.id ? [302] : [301]
         }
         XCTAssertEqual(selected, 302)
-        XCTAssertNil(AudioHardwareClient.spotifyOutputDeviceID(processes: [player]) { _ in [301, 302] })
-        XCTAssertNil(AudioHardwareClient.spotifyOutputDeviceID(processes: [player]) { _ in [] })
-        XCTAssertEqual(AudioHardwareClient.spotifyOutputDeviceID(processes: [helper]) { _ in [302] }, 302)
+        XCTAssertNil(AudioHardwareClient.sourceOutputDeviceID(processes: [player]) { _ in [301, 302] })
+        XCTAssertNil(AudioHardwareClient.sourceOutputDeviceID(processes: [player]) { _ in [] })
+        XCTAssertEqual(AudioHardwareClient.sourceOutputDeviceID(processes: [helper]) { _ in [302] }, 302)
     }
 
     func testAirPodsOutputDetectionIsCaseInsensitive() {
@@ -503,12 +503,24 @@ final class CoreLogicTests: XCTestCase {
         XCTAssertEqual(floatArray(from: output.data), expected)
     }
 
-    func testApplicationBundleContainsStablePrivacyIdentity() {
-        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.shevlfs.SpatialRelay")
+    func testApplicationBundleContainsStablePrivacyIdentity() throws {
+        XCTAssertEqual(Bundle.main.bundleIdentifier, "local.universal.SpatialRelay")
         XCTAssertNotNil(Bundle.main.object(forInfoDictionaryKey: "NSAudioCaptureUsageDescription"))
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundlePackageType") as? String, "APPL")
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "CFBundleIconName") as? String, "AppIcon")
         XCTAssertEqual(Bundle.main.object(forInfoDictionaryKey: "LSUIElement") as? Bool, true)
+        XCTAssertNotNil(Bundle.main.url(forResource: "container-migration", withExtension: "plist"))
+        XCTAssertEqual(Bundle.main.infoDictionary?["CFBundleDisplayName"] as? String, "Huan")
+        for name in ["MenuBarOn", "MenuBarOff"] {
+            let image = try XCTUnwrap(NSImage(named: name))
+            XCTAssertTrue(image.isTemplate, "Follows the light or dark menu bar")
+            XCTAssertEqual(image.size, NSSize(width: 18, height: 18))
+        }
+        for (language, name) in ["zh-Hans": "Huan", "en": "Huan"] {
+            let url = try XCTUnwrap(Bundle.main.url(forResource: "InfoPlist", withExtension: "strings", subdirectory: nil, localization: language))
+            let strings = try XCTUnwrap(NSDictionary(contentsOf: url))
+            XCTAssertEqual(strings["CFBundleDisplayName"] as? String, name)
+        }
     }
 
     private func floatArray(from data: Data) -> [Float] {
@@ -537,7 +549,7 @@ final class RelayViewModelTests: XCTestCase {
 
         gate.release()
         try await waitUntil { viewModel.canToggleRelay }
-        XCTAssertEqual(viewModel.spotifyState, .ready)
+        XCTAssertEqual(viewModel.sourceState, .ready)
     }
 
     @MainActor
@@ -648,6 +660,171 @@ final class RelayViewModelTests: XCTestCase {
     }
 
     @MainActor
+    func testSilenceShowsStandbyWithoutStoppingRelay() async throws {
+        let controller = FakeRelayController()
+        controller.setPeak(0.3)
+        let viewModel = RelayViewModel(coordinator: controller)
+        viewModel.idleDelay = 0.4
+        viewModel.refresh()
+        try await waitUntil { viewModel.canToggleRelay }
+        viewModel.toggleRelay()
+        try await waitUntil { viewModel.isRelaying && viewModel.meters.level > 0 }
+        try await Task.sleep(nanoseconds: 600_000_000)
+        XCTAssertFalse(viewModel.isIdle, "Audible playback is not standby")
+
+        controller.setPeak(0)
+        try await waitUntil { viewModel.isIdle }
+        XCTAssertTrue(viewModel.isRelaying)
+        XCTAssertEqual(controller.stopCount, 0)
+
+        controller.setPeak(0.01)
+        try await waitUntil { !viewModel.isIdle }
+        XCTAssertEqual(controller.startCount, 1, "Resuming must reuse the open channel")
+        viewModel.toggleRelay()
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isBusy }
+    }
+
+    @MainActor
+    func testSwitchingSourceWhileRelayingReconnects() async throws {
+        let prefs = AppPreferences.store
+        prefs.removeObject(forKey: "sourceModeV2")
+        defer { prefs.removeObject(forKey: "sourceModeV2") }
+        let controller = FakeRelayController()
+        let viewModel = RelayViewModel(coordinator: controller)
+        viewModel.refresh()
+        try await waitUntil { viewModel.canToggleRelay }
+        viewModel.toggleRelay()
+        try await waitUntil { viewModel.isRelaying }
+        let other = try XCTUnwrap(viewModel.sources.keys.first { $0 != viewModel.selectedID })
+
+        viewModel.selectSource(viewModel.selectedID)
+        XCTAssertFalse(viewModel.isBusy, "Choosing the current source does nothing")
+        viewModel.selectSource(other)
+        try await waitUntil { controller.startCount == 2 && viewModel.isRelaying && !viewModel.isBusy }
+        XCTAssertEqual(viewModel.selectedID, other)
+        XCTAssertEqual(controller.events, ["start", "started", "stop", "start", "started"])
+
+        viewModel.toggleRelay()
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isBusy && !viewModel.isRefreshing }
+        XCTAssertEqual(controller.startCount, 2, "A normal stop must not restart")
+    }
+
+    @MainActor
+    func testPermissionHintOnlyAppearsBeforeFirstSignal() async throws {
+        let prefs = AppPreferences.store
+        prefs.removeObject(forKey: "heardSignalBuild")
+        defer { prefs.removeObject(forKey: "heardSignalBuild") }
+        let controller = FakeRelayController()
+        let viewModel = RelayViewModel(coordinator: controller)
+        viewModel.idleDelay = 0.2
+        viewModel.refresh()
+        try await waitUntil { viewModel.canToggleRelay }
+        viewModel.toggleRelay()
+        try await waitUntil { viewModel.suggestsPermission }
+
+        controller.setPeak(0.3)
+        try await waitUntil { !viewModel.isIdle && viewModel.meters.level > 0 }
+        controller.setPeak(0)
+        try await waitUntil { viewModel.isIdle }
+        XCTAssertFalse(viewModel.suggestsPermission)
+        XCTAssertTrue(RelayViewModel(coordinator: FakeRelayController()).hasHeardSignal, "Remembered across launches")
+        viewModel.toggleRelay()
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isBusy }
+    }
+
+    @MainActor
+    func testSourceListOnlyShowsPlayersAudibleAppsAndSelection() {
+        let apps = [("com.typora", "Typora"), ("com.google.Chrome", "Google Chrome"), ("com.soda.music", "汽水音乐")]
+        let audible: Set = ["com.google.Chrome.helper", "com.soda.music.helper"]
+        let players: Set = [SourceProcessMatcher.automatic, "com.soda.music", "com.spotify.client"]
+
+        let auto = RelayViewModel.sourceList(apps: apps, audible: audible, selected: SourceProcessMatcher.automatic)
+        XCTAssertEqual(Set(auto.keys), players.union(["com.google.Chrome"]))
+        XCTAssertEqual(auto["com.google.Chrome"], "Google Chrome")
+
+        let silent = RelayViewModel.sourceList(apps: apps, audible: [], selected: "com.typora")
+        XCTAssertEqual(Set(silent.keys), players.union(["com.typora"]), "The current choice stays visible")
+    }
+
+    @MainActor
+    func testErrorsShowShortTextAndKeepTechnicalDetailSeparate() async throws {
+        let controller = FakeRelayController()
+        let viewModel = RelayViewModel(coordinator: controller)
+        viewModel.refresh()
+        try await waitUntil { viewModel.canToggleRelay }
+        viewModel.toggleRelay()
+        try await waitUntil { viewModel.isRelaying }
+        try XCTUnwrap(controller.failureHandler(at: 0))(RelayError.captureFailed("callback stopped"))
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isRefreshing }
+        XCTAssertEqual(viewModel.message?.text, "音频接收中断")
+        XCTAssertEqual(viewModel.errorDetail, "callback stopped")
+
+        viewModel.toggleRelay()
+        try await waitUntil { viewModel.isRelaying }
+        XCTAssertNil(viewModel.errorDetail, "A successful start clears the old error")
+        try XCTUnwrap(controller.failureHandler(at: 1))(RelayError.sourceReplaced("new process"))
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isRefreshing }
+        XCTAssertNil(viewModel.message, "Automatic mode reattaches silently")
+    }
+
+    func testLevelSmootherMovesGraduallyAndSettles() {
+        let smoother = LevelSmoother()
+        var now = Date(timeIntervalSinceReferenceDate: 0)
+        var previous = smoother.step(to: 1, at: now)
+        for _ in 0..<60 {
+            now += 1.0 / 60
+            let next = smoother.step(to: 1, at: now)
+            XCTAssertGreaterThanOrEqual(next, previous)
+            XCTAssertLessThan(next - previous, 0.3, "No single-frame jump")
+            previous = next
+        }
+        XCTAssertEqual(previous, 1, accuracy: 0.01)
+        for _ in 0..<90 { now += 1.0 / 60; previous = smoother.step(to: 0, at: now) }
+        XCTAssertEqual(previous, 0, accuracy: 0.01)
+    }
+
+    func testAppleHeadphonesAreRecognisedByModelNotName() {
+        func recognised(_ model: String, _ name: String = "我的耳机") -> Bool {
+            OutputDeviceInfo(id: 1, uid: "x", name: name, sampleRate: 48_000, modelUID: model).isLikelySpatialAudioHeadphones
+        }
+        for model in ["201b 4c", "2014 4C", "2024 4c", "202f 4c"] { XCTAssertTrue(recognised(model), model) }
+        for model in ["201b 75", "0220 4c", "Speaker", "", "4c", "zzzz 4c"] { XCTAssertFalse(recognised(model), model) }
+        XCTAssertTrue(recognised("", "小明的 AirPods Pro"))
+    }
+
+    @MainActor
+    func testAutoStartSwitchControlsAutomaticRelay() async throws {
+        let prefs = AppPreferences.store
+        XCTAssertFalse(prefs === UserDefaults.standard, "Tests must not touch the user's settings")
+        prefs.removeObject(forKey: "autoStart")
+        defer { prefs.removeObject(forKey: "autoStart") }
+        let controller = FakeRelayController()
+        controller.output = OutputDeviceInfo(id: 20, uid: "speaker", name: "扬声器", sampleRate: 48_000, modelUID: "Speaker")
+        let viewModel = RelayViewModel(coordinator: controller)
+        XCTAssertTrue(viewModel.autoStart)
+
+        viewModel.autoStart = false
+        viewModel.autoCheck()
+        try await waitUntil { controller.discoveryCount == 1 && viewModel.canToggleRelay }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(controller.startCount, 0)
+        XCTAssertFalse(RelayViewModel(coordinator: FakeRelayController()).autoStart, "The choice is remembered")
+
+        viewModel.autoStart = true
+        viewModel.autoCheck()
+        try await waitUntil { controller.discoveryCount == 2 && viewModel.canToggleRelay }
+        try await Task.sleep(nanoseconds: 50_000_000)
+        XCTAssertEqual(controller.startCount, 0, "Speakers never start the relay")
+
+        controller.output = OutputDeviceInfo(id: 21, uid: "any-airpods", name: "小明的耳机", sampleRate: 48_000, modelUID: "2024 4c")
+        viewModel.autoCheck()
+        try await waitUntil { viewModel.isRelaying }
+        XCTAssertEqual(controller.startCount, 1)
+        viewModel.toggleRelay()
+        try await waitUntil { !viewModel.isRelaying && !viewModel.isBusy }
+    }
+
+    @MainActor
     private func waitUntil(
         file: StaticString = #filePath,
         line: UInt = #line,
@@ -695,10 +872,13 @@ private final class FakeRelayController: AudioRelayControlling, @unchecked Senda
     private var storedDiscoveryCount = 0
     private var storedStartCount = 0
     private var storedStopCount = 0
+    private var storedPeak: Float = 0
+    func setPeak(_ peak: Float) { lock.withLock { storedPeak = peak } }
     private var storedEvents: [String] = []
     private var failureHandlers: [@Sendable (Error) -> Void] = []
     // Gates are set before their operation is submitted to the serial worker queue.
     var discoveryGate: RelayOperationGate?
+    var output: OutputDeviceInfo?
     var startGate: RelayOperationGate?
     var stopGate: RelayOperationGate?
 
@@ -707,10 +887,12 @@ private final class FakeRelayController: AudioRelayControlling, @unchecked Senda
     var stopCount: Int { lock.withLock { storedStopCount } }
     var events: [String] { lock.withLock { storedEvents } }
 
+    func outputBundleIDs() -> Set<String> { [] }
+
     func discover() throws -> RelayDiscovery {
         lock.withLock { storedDiscoveryCount += 1 }
         discoveryGate?.wait()
-        return Self.discovery
+        return currentDiscovery
     }
 
     func start(onFailure: @escaping @Sendable (Error) -> Void) throws -> RelayDiscovery {
@@ -721,7 +903,7 @@ private final class FakeRelayController: AudioRelayControlling, @unchecked Senda
         }
         startGate?.wait()
         lock.withLock { storedEvents.append("started") }
-        return Self.discovery
+        return currentDiscovery
     }
 
     func stop() -> Error? {
@@ -734,7 +916,7 @@ private final class FakeRelayController: AudioRelayControlling, @unchecked Senda
     }
 
     func metrics() -> RelayMetrics {
-        RelayMetrics(peakLevel: 0, bufferedMilliseconds: 40, droppedFrameCount: 0)
+        RelayMetrics(peakLevel: lock.withLock { storedPeak }, bufferedMilliseconds: 40, droppedFrameCount: 0)
     }
 
     func healthFailure() -> Error? { nil }
@@ -743,13 +925,20 @@ private final class FakeRelayController: AudioRelayControlling, @unchecked Senda
         lock.withLock { index < failureHandlers.count ? failureHandlers[index] : nil }
     }
 
+    private var currentDiscovery: RelayDiscovery {
+        RelayDiscovery(
+            sourceProcesses: Self.discovery.sourceProcesses,
+            outputDevice: output ?? Self.discovery.outputDevice
+        )
+    }
+
     private static let discovery = RelayDiscovery(
-        spotifyProcesses: [
+        sourceProcesses: [
             AudioProcessInfo(
                 id: 10,
                 pid: 42,
-                bundleIdentifier: "com.spotify.client",
-                applicationName: "Spotify",
+                bundleIdentifier: "com.soda.music",
+                applicationName: "汽水音乐",
                 isRunningOutput: true
             )
         ],

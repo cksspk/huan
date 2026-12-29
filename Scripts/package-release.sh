@@ -30,7 +30,7 @@ if [[ "$VERSION" != "$PROJECT_VERSION" ]]; then
 fi
 
 mkdir -p "$OUTPUT_DIR"
-STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/SpatialRelayRelease.XXXXXX")"
+STAGING_DIR="$(mktemp -d "${TMPDIR:-/tmp}/HuanRelease.XXXXXX")"
 trap 'rm -rf "$STAGING_DIR"' EXIT
 
 xcodebuild -quiet \
@@ -45,17 +45,27 @@ xcodebuild -quiet \
   CODE_SIGN_IDENTITY=- \
   CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
   DEVELOPMENT_TEAM= \
+  CLANG_ENABLE_CODE_COVERAGE=NO CLANG_COVERAGE_MAPPING=NO \
+  DEPLOYMENT_POSTPROCESSING=YES STRIP_INSTALLED_PRODUCT=YES \
   build
 
 SOURCE_APP="$DERIVED_DATA_PATH/Build/Products/Release/SpatialRelay.app"
-PACKAGED_APP="$STAGING_DIR/Spatial Relay.app"
+PACKAGED_APP="$STAGING_DIR/Huan.app"
 EXECUTABLE="$SOURCE_APP/Contents/MacOS/SpatialRelay"
-ARCHIVE="$OUTPUT_DIR/SpatialRelay-$VERSION-arm64.zip"
+ARCHIVE="$OUTPUT_DIR/Huan-$VERSION-arm64.zip"
 CHECKSUM="$ARCHIVE.sha256"
 
 test -d "$SOURCE_APP"
 lipo "$EXECUTABLE" -verify_arch arm64
 codesign --verify --deep --strict --verbose=2 "$SOURCE_APP"
+codesign -d --entitlements - --xml "$SOURCE_APP" 2>/dev/null | plutil -convert json -o - - |
+  grep -q '"com.apple.security.app-sandbox":true' || { echo "Sandbox entitlement missing" >&2; exit 1; }
+
+# 发布包里不能带有编译者的个人路径。
+if LC_ALL=C grep -rqaF -- "$HOME/" "$SOURCE_APP"; then
+  echo "Build contains personal paths from $HOME" >&2
+  exit 1
+fi
 
 BUNDLE_VERSION="$(
   /usr/libexec/PlistBuddy \
@@ -66,10 +76,11 @@ test "$BUNDLE_VERSION" = "$VERSION"
 
 ditto "$SOURCE_APP" "$PACKAGED_APP"
 ditto "$ROOT/LICENSE" "$STAGING_DIR/LICENSE"
+ditto "$ROOT/Scripts/INSTALL.txt" "$STAGING_DIR/安装说明.txt"
 rm -f "$ARCHIVE" "$CHECKSUM"
 (
   cd "$STAGING_DIR"
-  COPYFILE_DISABLE=1 /usr/bin/zip -qry "$ARCHIVE" "Spatial Relay.app" LICENSE
+  COPYFILE_DISABLE=1 ditto -c -k --norsrc . "$ARCHIVE"
 )
 
 unzip -t "$ARCHIVE"

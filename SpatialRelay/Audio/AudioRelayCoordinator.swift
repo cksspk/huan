@@ -2,7 +2,7 @@ import CoreAudio
 import Foundation
 
 struct RelayDiscovery: Sendable {
-    let spotifyProcesses: [AudioProcessInfo]
+    let sourceProcesses: [AudioProcessInfo]
     let outputDevice: OutputDeviceInfo?
 }
 
@@ -10,11 +10,12 @@ struct RelayMetrics: Sendable {
     let peakLevel: Float
     let bufferedMilliseconds: Double
     let droppedFrameCount: UInt64
+    var streamLabel: String = ""
 }
 
 final class AudioRelayCoordinator: @unchecked Sendable {
     private let hardware = AudioHardwareClient()
-    private let controlQueue = DispatchQueue(label: "com.shevlfs.SpatialRelay.audio-coordinator")
+    private let controlQueue = DispatchQueue(label: "local.universal.SpatialRelay.audio-coordinator")
     private let controlQueueKey = DispatchSpecificKey<UInt8>()
 
     private var tapID = AudioObjectID(kAudioObjectUnknown)
@@ -22,6 +23,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
     private var capture: SRAudioCaptureBridge?
     private var player: SampleBufferPlayer?
     private var activeOutput: OutputDeviceInfo?
+    private var streamLabel = ""
     private var activeProcessIDs = Set<AudioObjectID>()
     private var activeSampleRate: Double = 0
     private var lastCapturedFrameCount: UInt64 = 0
@@ -39,11 +41,15 @@ final class AudioRelayCoordinator: @unchecked Sendable {
         _ = stop()
     }
 
+    func outputBundleIDs() -> Set<String> {
+        performSync { hardware.outputBundleIDs() }
+    }
+
     func discover() throws -> RelayDiscovery {
         try performSync {
-            let processes = try hardware.spotifyProcesses()
+            let processes = try hardware.sourceProcesses()
             return RelayDiscovery(
-                spotifyProcesses: processes,
+                sourceProcesses: processes,
                 outputDevice: try? hardware.defaultOutputDevice(for: processes)
             )
         }
@@ -65,14 +71,14 @@ final class AudioRelayCoordinator: @unchecked Sendable {
         throw RelayError.unsupportedMac
         #endif
 
-        let processes = try hardware.spotifyProcesses()
+        let processes = try hardware.sourceProcesses()
         let output = try hardware.defaultOutputDevice(for: processes)
         guard !processes.isEmpty else {
-            throw RelayError.spotifyNotRunning
+            throw RelayError.sourceNotRunning
         }
 
         do {
-            tapID = try hardware.createSpotifyTap(processes: processes, outputDevice: output)
+            tapID = try hardware.createSourceTap(processes: processes, outputDevice: output)
             let format = try hardware.tapFormat(tapID)
             guard format.mSampleRate.isFinite,
                   format.mSampleRate >= 1,
@@ -98,7 +104,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
                 self.controlQueue.async { [weak self] in
                     guard let self, self.isActive, self.activePipelineID == pipelineID else { return }
                     // Flush playback before stopping the tap, then immediately release
-                    // mutedWhenTapped so Spotify's direct output is restored.
+                    // mutedWhenTapped so source app's direct output is restored.
                     let cleanupFailure = self.stopPipeline()
                     DispatchQueue.main.async {
                         onFailure(cleanupFailure ?? error)
@@ -125,7 +131,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
             activePipelineID = pipelineID
             isActive = true
 
-            return RelayDiscovery(spotifyProcesses: processes, outputDevice: output)
+            return RelayDiscovery(sourceProcesses: processes, outputDevice: output)
         } catch {
             let startupFailure = error
             if let cleanupFailure = tearDownPipeline() {
@@ -158,7 +164,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
             return RelayMetrics(
                 peakLevel: capture.peakLevel,
                 bufferedMilliseconds: buffered,
-                droppedFrameCount: capture.droppedFrameCount
+                droppedFrameCount: capture.droppedFrameCount, streamLabel: streamLabel
             )
         }
     }
@@ -181,13 +187,13 @@ final class AudioRelayCoordinator: @unchecked Sendable {
         }
 
         do {
-            let processes = try hardware.spotifyProcesses()
+            let processes = try hardware.sourceProcesses()
             let output = try hardware.defaultOutputDevice(for: processes)
             if output.id != activeOutput.id || output.uid != activeOutput.uid {
                 // The renderer is pinned to the original UID. A different
                 // default device needs a fresh tap even during spatial-mode
                 // recovery; continuing could send audio to the old route.
-                return RelayError.rendererFailed("the default output route changed; start the relay again to use \(output.name)")
+                return RelayError.outputChanged("default output is now \(output.name)")
             }
 
             if abs(output.sampleRate - activeOutput.sampleRate) > 0.5 {
@@ -203,19 +209,24 @@ final class AudioRelayCoordinator: @unchecked Sendable {
                 sampleRateMismatchStartTime = nil
             }
 
+            let active = processes.filter { $0.isRunningOutput }
+            let ids = SourceProcessMatcher.players.filter { id in
+                active.contains { SourceProcessMatcher.matches(bundleIdentifier:$0.bundleIdentifier,applicationName:$0.applicationName,target:id) }
+            }
+            streamLabel = ids.map { $0 == "com.soda.music" ? "汽水音乐" : "Spotify" }.joined(separator: "、")
             let processIDs = Set(processes.map(\.id))
             if activeProcessIDs.isDisjoint(with: processIDs) {
-                return RelayError.captureFailed("Spotify replaced its audio process")
+                return RelayError.sourceReplaced("source app replaced its audio process")
             }
 
             let runningOutputIDs = Set(processes.filter(\.isRunningOutput).map(\.id))
             if !runningOutputIDs.isEmpty && !runningOutputIDs.isSubset(of: activeProcessIDs) {
-                return RelayError.captureFailed("Spotify moved playback to a new audio process")
+                return RelayError.sourceReplaced("source app moved playback to a new audio process")
             }
 
             if !runningOutputIDs.isEmpty, let capture {
                 if output.tapDeviceUID != activeOutput.tapDeviceUID {
-                    return RelayError.captureFailed("Spotify's output connection changed. Start the relay again")
+                    return RelayError.outputChanged("source app output connection changed")
                 }
                 let capturedFrameCount = capture.capturedFrameCount
                 if isWithinOutputGrace {
@@ -248,7 +259,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
 
     private func tearDownPipeline() -> Error? {
         // Order matters: discard queued relay audio, stop reading (which un-mutes
-        // Spotify), then destroy the aggregate device and process tap.
+        // source app), then destroy the aggregate device and process tap.
         var cleanupProblems: [String] = []
 
         player?.stop()
@@ -306,6 +317,7 @@ final class AudioRelayCoordinator: @unchecked Sendable {
         }
 
         activeOutput = nil
+        streamLabel = ""
         activeProcessIDs.removeAll()
         activeSampleRate = 0
         lastCapturedFrameCount = 0

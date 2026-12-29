@@ -100,7 +100,7 @@ final class SampleBufferPlayer: @unchecked Sendable {
     private let renderer = AVSampleBufferAudioRenderer()
     private let synchronizer = AVSampleBufferRenderSynchronizer()
     private let serializationQueue = DispatchQueue(
-        label: "com.shevlfs.SpatialRelay.sample-buffer-player",
+        label: "local.universal.SpatialRelay.sample-buffer-player",
         qos: .userInitiated
     )
     private let queueKey = DispatchSpecificKey<UInt8>()
@@ -261,7 +261,7 @@ final class SampleBufferPlayer: @unchecked Sendable {
         if renderer.status == .failed {
             // AVQueuedSampleBufferRenderingStatus.failed is terminal. Normal
             // spatial-output changes are handled by the notifications below;
-            // retaining Spotify's muted tap for five seconds cannot recover a
+            // retaining source app's muted tap for five seconds cannot recover a
             // renderer that has actually entered this state.
             deliverFailure(RelayError.rendererFailed(renderer.error?.localizedDescription ?? "unknown renderer error"))
             return
@@ -363,7 +363,7 @@ final class SampleBufferPlayer: @unchecked Sendable {
             }
         }
 
-        // If the control queue was delayed while Spotify was silent, the
+        // If the control queue was delayed while source app was silent, the
         // synchronizer may already be beyond the last queued frame when audio
         // resumes. Rebase before enqueueing so new PCM is never timestamped in
         // the past.
@@ -430,7 +430,7 @@ final class SampleBufferPlayer: @unchecked Sendable {
 
         // The ring is normally empty while the renderer stays prebuffered. When
         // its playhead actually reaches the final queued sample, freeze there;
-        // this handles even very short Spotify pauses without creating late PTS.
+        // this handles even very short source app pauses without creating late PTS.
         if timelineIsRunning, capture.availableFrameCount == 0 {
             let playhead = synchronizer.currentTime()
             let queuedEnd = mediaTime(forFrame: nextFrame)

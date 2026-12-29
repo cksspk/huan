@@ -18,6 +18,9 @@
 		B00000000000000000000009 /* AudioRelayCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000A /* AudioRelayCoordinator.swift */; };
 		B0000000000000000000000A /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000E /* Assets.xcassets */; };
 		B0000000000000000000000B /* CoreLogicTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0000000000000000000000F /* CoreLogicTests.swift */; };
+		B000000000000000000000A1 /* AppSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = F000000000000000000000A1 /* AppSupport.swift */; };
+		B000000000000000000000A2 /* container-migration.plist in Resources */ = {isa = PBXBuildFile; fileRef = F000000000000000000000A2 /* container-migration.plist */; };
+		B000000000000000000000A3 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = F000000000000000000000A3 /* InfoPlist.strings */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -46,6 +49,10 @@
 		F0000000000000000000000D /* SpatialRelay.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = SpatialRelay.entitlements; sourceTree = "<group>"; };
 		F0000000000000000000000E /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		F0000000000000000000000F /* CoreLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreLogicTests.swift; sourceTree = "<group>"; };
+		F000000000000000000000A1 /* AppSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppSupport.swift; sourceTree = "<group>"; };
+		F000000000000000000000A2 /* container-migration.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "container-migration.plist"; sourceTree = "<group>"; };
+		F000000000000000000000A4 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
+		F000000000000000000000A5 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
 		F00000000000000000000010 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 		F00000000000000000000011 /* SpatialRelay.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SpatialRelay.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00000000000000000000012 /* SpatialRelayTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SpatialRelayTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -94,6 +101,9 @@
 				F00000000000000000000001 /* SpatialRelayApp.swift */,
 				F00000000000000000000002 /* ContentView.swift */,
 				F00000000000000000000003 /* RelayViewModel.swift */,
+				F000000000000000000000A1 /* AppSupport.swift */,
+				F000000000000000000000A2 /* container-migration.plist */,
+				F000000000000000000000A3 /* InfoPlist.strings */,
 				A00000000000000000000006 /* Audio */,
 				F0000000000000000000000B /* SpatialRelay-Bridging-Header.h */,
 				F0000000000000000000000C /* Info.plist */,
@@ -187,6 +197,7 @@
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
+				"zh-Hans",
 				en,
 				Base,
 			);
@@ -207,6 +218,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				B0000000000000000000000A /* Assets.xcassets in Resources */,
+				B000000000000000000000A2 /* container-migration.plist in Resources */,
+				B000000000000000000000A3 /* InfoPlist.strings in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -227,6 +240,7 @@
 				B00000000000000000000001 /* SpatialRelayApp.swift in Sources */,
 				B00000000000000000000002 /* ContentView.swift in Sources */,
 				B00000000000000000000003 /* RelayViewModel.swift in Sources */,
+				B000000000000000000000A1 /* AppSupport.swift in Sources */,
 				B00000000000000000000004 /* CoreAudioSupport.swift in Sources */,
 				B00000000000000000000005 /* AudioHardwareClient.swift in Sources */,
 				B00000000000000000000006 /* RelayError.swift in Sources */,
@@ -245,6 +259,18 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXVariantGroup section */
+		F000000000000000000000A3 /* InfoPlist.strings */ = {
+			isa = PBXVariantGroup;
+			children = (
+				F000000000000000000000A4 /* zh-Hans */,
+				F000000000000000000000A5 /* en */,
+			);
+			name = InfoPlist.strings;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
 
 /* Begin PBXTargetDependency section */
 		D00000000000000000000001 /* PBXTargetDependency */ = {
@@ -371,7 +397,7 @@
 				CODE_SIGN_ENTITLEMENTS = SpatialRelay/SpatialRelay.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -383,8 +409,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.2;
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.shevlfs.SpatialRelay;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.universal.SpatialRelay;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "SpatialRelay/SpatialRelay-Bridging-Header.h";
@@ -401,7 +427,7 @@
 				CODE_SIGN_ENTITLEMENTS = SpatialRelay/SpatialRelay.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 18;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = YES;
@@ -412,8 +438,8 @@
 					"@executable_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 14.2;
-				MARKETING_VERSION = 0.2.2;
-				PRODUCT_BUNDLE_IDENTIFIER = com.shevlfs.SpatialRelay;
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = local.universal.SpatialRelay;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = "SpatialRelay/SpatialRelay-Bridging-Header.h";
@@ -432,7 +458,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.2;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.shevlfs.SpatialRelayTests;
+				PRODUCT_BUNDLE_IDENTIFIER = local.universal.SpatialRelayTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
@@ -450,7 +476,7 @@
 				GENERATE_INFOPLIST_FILE = YES;
 				MACOSX_DEPLOYMENT_TARGET = 14.2;
 				MARKETING_VERSION = 0.1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = com.shevlfs.SpatialRelayTests;
+				PRODUCT_BUNDLE_IDENTIFIER = local.universal.SpatialRelayTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_STRICT_CONCURRENCY = minimal;
 				SWIFT_VERSION = 5.0;
